@@ -1,7 +1,8 @@
 // tools/llm.tool.js
 // MiniMax API wrapper - handles all LLM calls
 
-const MINIMAX_API_URL = 'https://api.minimax.chat/v1/text/chatcompletion_v2';
+// MiniMax Chat API endpoint
+const MINIMAX_API_URL = 'https://platform.minimaxi.com/v1/text/chatcompletion_v2';
 
 class LlmTool {
   constructor() {
@@ -46,7 +47,22 @@ class LlmTool {
     }
 
     const data = await response.json();
-    const text = data.choices?.[0]?.message?.content || '';
+
+    // Check for API-level errors
+    if (data.error) {
+      throw new Error(`MiniMax API error: ${data.error.message || JSON.stringify(data.error)}`);
+    }
+
+    // MiniMax API response format: choices[0].text (not message.content)
+    // Also try OpenAI format for compatibility
+    const text = data.choices?.[0]?.message?.content
+      || data.choices?.[0]?.text
+      || data.choices?.[0]?.content
+      || '';
+
+    if (!text) {
+      console.error('[LLM] Empty response from API, raw data:', JSON.stringify(data).substring(0, 500));
+    }
 
     if (jsonMode) {
       try {
