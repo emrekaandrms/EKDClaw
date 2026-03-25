@@ -62,8 +62,20 @@ export async function handle({ message, userId = null, chatId = null }) {
   console.log(`[Orchestrator] Processing: "${message}"`);
 
   // Step 1: Resolve intent
-  const { intent, confidence, reasoning } = await resolveIntent(message);
-  console.log(`[Orchestrator] Intent resolved: ${intent} (${(confidence * 100).toFixed(0)}%) - ${reasoning}`);
+  let intent = 'unknown';
+  let confidence = 0;
+  let reasoning = '';
+
+  try {
+    const resolved = await resolveIntent(message);
+    intent = resolved.intent;
+    confidence = resolved.confidence;
+    reasoning = resolved.reasoning;
+    console.log(`[Orchestrator] Intent resolved: ${intent} (${(confidence * 100).toFixed(0)}%) - ${reasoning}`);
+  } catch (error) {
+    console.error('[Orchestrator] Intent resolution failed:', error.message);
+    log('error', `Intent resolution failed: ${error.message}`, 'orchestrator');
+  }
 
   // Log to memory
   log('info', `Processing message: "${message}"`, 'orchestrator');
