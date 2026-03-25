@@ -3,6 +3,7 @@
 
 import { resolveIntent } from './intentResolver.js';
 import { route } from './router.js';
+import { log } from '../memory/db.js';
 
 /**
  * Main orchestrator handler - processes a message through the full chain:
@@ -23,6 +24,9 @@ export async function handle({ message, userId = null, chatId = null }) {
   const { intent, confidence, reasoning } = await resolveIntent(message);
   console.log(`[Orchestrator] Intent resolved: ${intent} (${(confidence * 100).toFixed(0)}%) - ${reasoning}`);
 
+  // Log to memory
+  log('info', `Processing message: "${message}"`, 'orchestrator');
+
   // Step 2: Route to agent
   const { agent, response: fallbackResponse } = route({
     intent,
@@ -31,8 +35,10 @@ export async function handle({ message, userId = null, chatId = null }) {
   });
   console.log(`[Orchestrator] Routed to: ${agent}`);
 
+  // Log routing decision
+  log('info', `Routed to ${agent} (intent: ${intent})`, 'orchestrator');
+
   // Step 3: Return routing info (agent execution comes in later phases)
-  // For now, return what would happen - in Phase 4+ agents will actually execute
   if (!agent) {
     return {
       response: fallbackResponse,
