@@ -4,7 +4,7 @@
 import 'dotenv/config';
 import { handle } from './core/orchestrator.js';
 import { init as initTelegram, send, close as closeTelegram } from './tools/telegram.tool.js';
-import { init as initMemory, close as closeMemory } from './memory/db.js';
+import { init as initMemory, close as closeMemory, setPref, getAllPrefs } from './memory/db.js';
 import { start as startScheduler, stop as stopScheduler } from './scheduler/cron.js';
 
 console.log('🤖 EKDClaw AI Orchestrator starting...');
@@ -56,6 +56,33 @@ Or just chat naturally and I'll route to the right agent!
 • assistantAgent - General questions, help, conversation
 • agentBuilderAgent - Create new agents dynamically
         `.trim());
+        return;
+      }
+
+      // Handle preference commands
+      if (text.startsWith('/setpref ')) {
+        const parts = text.slice(9).split(' ');
+        if (parts.length >= 2) {
+          const key = parts[0];
+          const value = parts.slice(1).join(' ');
+          setPref(String(userId), key, value);
+          await send(chatId, `✅ Set <code>${key}</code> = <code>${value}</code>`);
+        } else {
+          await send(chatId, 'Usage: /setpref key value');
+        }
+        return;
+      }
+
+      if (text === '/getprefs') {
+        const prefs = getAllPrefs(String(userId));
+        if (Object.keys(prefs).length === 0) {
+          await send(chatId, 'No preferences set. Use /setpref key value');
+        } else {
+          const prefList = Object.entries(prefs)
+            .map(([k, v]) => `• <code>${k}</code>: <code>${v}</code>`)
+            .join('\n');
+          await send(chatId, `📋 Your preferences:\n${prefList}`);
+        }
         return;
       }
 
