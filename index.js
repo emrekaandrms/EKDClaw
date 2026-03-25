@@ -1,8 +1,11 @@
 // index.js
-// Entry point - starts the system
+// Entry point - starts the AI Orchestrator system
 
 import 'dotenv/config';
 import { handle } from './core/orchestrator.js';
+import { init as initTelegram, send, close as closeTelegram } from './tools/telegram.tool.js';
+import { init as initMemory, close as closeMemory } from './memory/db.js';
+import { start as startScheduler, stop as stopScheduler } from './scheduler/cron.js';
 
 console.log('🤖 EKDClaw AI Orchestrator starting...');
 
@@ -15,19 +18,90 @@ if (missing.length > 0) {
   console.warn('   Create .env file from .env.example');
 }
 
-// Test the orchestrator chain
-async function test() {
-  console.log('\n🧪 Testing orchestrator with sample message...\n');
+// Initialize memory
+initMemory();
 
-  const result = await handle({
-    message: 'what are trending repos on github?',
-    userId: 'test-user',
-    chatId: 'test-chat'
+// Initialize scheduler (will load agents when they exist)
+startScheduler().catch(err => console.warn('[Scheduler] Start warning:', err.message));
+
+// Initialize Telegram bot if token provided
+const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
+
+if (TELEGRAM_BOT_TOKEN) {
+  initTelegram(TELEGRAM_BOT_TOKEN, async ({ chatId, userId, text }) => {
+    try {
+      console.log(`[Telegram] Processing: "${text}"`);
+
+      // Handle commands
+      if (text === '/start' || text === '/help') {
+        await send(chatId, `
+🤖 <b>EKDClaw AI Orchestrator</b>
+
+Available commands:
+/start - Show this help
+/help - Show this help
+/trending - Get trending GitHub repos
+/agents - List available agents
+
+Or just chat naturally and I'll route to the right agent!
+        `.trim());
+        return;
+      }
+
+      if (text === '/agents') {
+        await send(chatId, `
+📋 <b>Available Agents:</b>
+
+• trendAgent - GitHub trending repos, business ideas
+• assistantAgent - General questions, help, conversation
+• agentBuilderAgent - Create new agents dynamically
+        `.trim());
+        return;
+      }
+
+      // Process message through orchestrator
+      const result = await handle({
+        message: text,
+        userId: String(userId),
+        chatId: String(chatId)
+      });
+
+      // Send response back to Telegram
+      await send(chatId, result.response);
+    } catch (error) {
+      console.error('[Telegram] Error processing message:', error);
+      await send(chatId, `❌ Error: ${error.message}`);
+    }
   });
 
-  console.log('\n📤 Result:', JSON.stringify(result, null, 2));
+  console.log('[Telegram] Bot is polling for messages...');
+} else {
+  console.warn('⚠️  TELEGRAM_BOT_TOKEN not set - Telegram bot disabled');
+  console.log('   Set TELEGRAM_BOT_TOKEN in .env to enable Telegram integration');
+
+  // Run test harness without Telegram
+  async function test() {
+    console.log('\n🧪 Testing orchestrator (no Telegram)...\n');
+
+    const result = await handle({
+      message: 'what are trending repos on github?',
+      userId: 'test-user',
+      chatId: 'test-chat'
+    });
+
+    console.log('\n📤 Result:', JSON.stringify(result, null, 2));
+  }
+
+  test().catch(console.error);
 }
 
-test().catch(console.error);
+// Graceful shutdown
+process.on('SIGINT', async () => {
+  console.log('\n🛑 Shutting down...');
+  closeTelegram();
+  closeMemory();
+  stopScheduler();
+  process.exit(0);
+});
 
-export { handle };
+export { closeTelegram, closeMemory, stopScheduler };
