@@ -8,11 +8,18 @@
     "start": "node index.js",
     "dev": "node --watch index.js"
   },
-  "keywords": ["ai", "orchestrator", "minimax", "telegram"],
+  "keywords": [
+    "ai",
+    "orchestrator",
+    "minimax",
+    "telegram"
+  ],
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "dotenv": "^16.4.5"
+    "better-sqlite3": "^12.8.0",
+    "dotenv": "^16.4.5",
+    "node-cron": "^4.2.1"
   },
   "engines": {
     "node": ">=18.0.0"
