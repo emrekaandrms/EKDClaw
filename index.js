@@ -2,6 +2,10 @@
 // Entry point - starts the AI Orchestrator system
 
 import 'dotenv/config';
+import express from 'express';
+import cors from 'cors';
+import { fileURLToPath } from 'url';
+import { dirname, join } from 'path';
 import { handle } from './core/orchestrator.js';
 import { init as initTelegram, send, close as closeTelegram } from './tools/telegram.tool.js';
 import { init as initMemory, close as closeMemory, setPref, getAllPrefs } from './memory/db.js';
@@ -23,6 +27,36 @@ initMemory();
 
 // Initialize scheduler (will load agents when they exist)
 startScheduler().catch(err => console.warn('[Scheduler] Start warning:', err.message));
+
+// Web server for API
+const app = express();
+app.use(cors());
+app.use(express.json());
+
+// Serve static files
+const __dirname = dirname(fileURLToPath(import.meta.url));
+app.use(express.static(join(__dirname, 'public')));
+
+// API endpoint
+app.post('/api/message', async (req, res) => {
+  try {
+    const { message, userId = 'web-user', chatId = 'web-chat' } = req.body;
+    if (!message) {
+      return res.status(400).json({ error: 'message is required' });
+    }
+    const result = await handle({ message, userId, chatId });
+    res.json(result);
+  } catch (error) {
+    console.error('[API] Error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Start web server
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => {
+  console.log(`🌐 Web UI running at http://localhost:${PORT}`);
+});
 
 // Initialize Telegram bot if token provided
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
