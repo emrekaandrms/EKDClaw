@@ -31,7 +31,7 @@ describe('llm.tool', () => {
 
       expect(result.text).toBe('test response');
       expect(global.fetch).toHaveBeenCalledWith(
-        'https://api.minimax.chat/v1/text/chatcompletion_v2',
+        'https://api.minimax.io/v1/text/chatcompletion_v2',
         expect.objectContaining({
           method: 'POST',
           headers: expect.objectContaining({
@@ -61,6 +61,21 @@ describe('llm.tool', () => {
 
       await expect(llmTool.call({ prompt: 'test' }))
         .rejects.toThrow('MiniMax API error: 400');
+    });
+
+    test('should throw when MiniMax base_resp indicates error', async () => {
+      global.fetch.mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({
+          base_resp: {
+            status_code: 2049,
+            status_msg: 'invalid api key'
+          }
+        })
+      });
+
+      await expect(llmTool.call({ prompt: 'test' }))
+        .rejects.toThrow('invalid api key');
     });
 
     test('should parse JSON when jsonMode is true', async () => {
@@ -113,7 +128,7 @@ describe('llm.tool', () => {
       expect(global.fetch).toHaveBeenCalledWith(
         expect.any(String),
         expect.objectContaining({
-          body: expect.stringContaining('"response_format":{"type":"json_object"}')
+          body: expect.stringContaining('"model":"M2-her"')
         })
       );
     });

@@ -1,0 +1,15 @@
+node_modules
+
+# Secrets / local config
+.env
+
+# Local sqlite DBs
+memory/orchestrator.db*
+memory/*.db*
+
+# Tooling/runtime folders
+.claude/
+.cursor/
+
+# Local scratch / stray files
+tools/Untitled

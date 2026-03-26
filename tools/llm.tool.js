@@ -1,8 +1,10 @@
 // tools/llm.tool.js
 // MiniMax API wrapper - handles all LLM calls
 
-// MiniMax Chat API endpoint
-const MINIMAX_API_URL = 'https://platform.minimaxi.com/v1/text/chatcompletion_v2';
+// MiniMax Chat API endpoint (per MiniMax docs)
+// https://platform.minimax.io/docs/api-reference/text-chat
+const MINIMAX_API_URL = 'https://api.minimax.io/v1/text/chatcompletion_v2';
+const MINIMAX_MODEL = 'MiniMax-M2.7';
 
 class LlmTool {
   constructor() {
@@ -24,9 +26,10 @@ class LlmTool {
 
     const messages = [];
     if (systemPrompt) {
-      messages.push({ role: 'system', name: 'system', content: systemPrompt });
+      // Doc suggests system messages support richer role setup.
+      messages.push({ role: 'system', name: 'MiniMax AI', content: systemPrompt });
     }
-    messages.push({ role: 'user', name: 'user', content: prompt });
+    messages.push({ role: 'user', name: 'User', content: prompt });
 
     const response = await fetch(MINIMAX_API_URL, {
       method: 'POST',
@@ -35,9 +38,10 @@ class LlmTool {
         'Authorization': `Bearer ${this.apiKey}`
       },
       body: JSON.stringify({
-        model: 'MiniMax-Text-01',
+        model: MINIMAX_MODEL,
         messages,
-        response_format: jsonMode ? { type: 'json_object' } : { type: 'text' }
+        // JSON handling is driven by the prompt.
+        // (MiniMax docs for chatcompletion_v2 do not show response_format.)
       })
     });
 
@@ -51,6 +55,13 @@ class LlmTool {
     // Check for API-level errors
     if (data.error) {
       throw new Error(`MiniMax API error: ${data.error.message || JSON.stringify(data.error)}`);
+    }
+
+    // MiniMax sometimes returns HTTP 200 but includes error info in base_resp
+    const baseStatusCode = data.base_resp?.status_code;
+    const baseStatusMsg = data.base_resp?.status_msg;
+    if (typeof baseStatusCode !== 'undefined' && baseStatusCode !== 0) {
+      throw new Error(`MiniMax API error: ${baseStatusCode} - ${baseStatusMsg || 'unknown error'}`);
     }
 
     // MiniMax API response format: choices[0].text (not message.content)
